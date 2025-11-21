@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPX Elevation Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+        
+        .upload-section {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+            margin: 15px 0;
+        }
+        
+        .file-input {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+        
+        .file-input-label {
+            display: inline-block;
+            padding: 12px 25px;
+            background: #4CAF50;
+            color: white;
+            border-radius: 50px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+        }
+        
+        .file-input-label:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        .file-name {
+            margin-top: 10px;
+            font-style: italic;
+        }
+        
+        .status-section {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .status-box {
+            flex: 1;
+            min-width: 200px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+        }
+        
+        .status-title {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+        
+        .status-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        
+        .chart-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            height: 400px;
+            position: relative;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 50px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+        }
+        
+        #startTracking {
+            background: #2196F3;
+            color: white;
+        }
+        
+        #startTracking:hover {
+            background: #0b7dda;
+            transform: translateY(-2px);
+        }
+        
+        #stopTracking {
+            background: #f44336;
+            color: white;
+        }
+        
+        #stopTracking:hover {
+            background: #d32f2f;
+            transform: translateY(-2px);
+        }
+        
+        #resetApp {
+            background: #ff9800;
+            color: white;
+        }
+        
+        #resetApp:hover {
+            background: #e68900;
+            transform: translateY(-2px);
+        }
+        
+        .instructions {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 30px;
+        }
+        
+        .instructions h3 {
+            margin-bottom: 15px;
+            color: #4CAF50;
+        }
+        
+        .instructions ol {
+            margin-left: 20px;
+            line-height: 1.6;
+        }
+        
+        .instructions li {
+            margin-bottom: 10px;
+        }
+        
+        @media (max-width: 768px) {
+            .status-section {
+                flex-direction: column;
+            }
+            
+            .status-box {
+                min-width: 100%;
+            }
+            
+            .controls {
+                flex-direction: column;
+            }
+            
+            button {
+                width: 100%;
+            }
+        }
+        
+        .gps-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .gps-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #f44336;
+        }
+        
+        .gps-active {
+            background: #4CAF50;
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>GPX Elevation Tracker</h1>
+            <p class="subtitle">Upload a GPX file and track your position on the elevation profile</p>
+        </header>
+        
+        <section class="upload-section">
+            <h2>Upload Your GPX File</h2>
+            <div class="file-input-wrapper">
+                <input type="file" id="gpxFile" class="file-input" accept=".gpx">
+                <label for="gpxFile" class="file-input-label">Choose GPX File</label>
+            </div>
+            <p class="file-name" id="fileName">No file selected</p>
+        </section>
+        
+        <section class="status-section">
+            <div class="status-box">
+                <div class="status-title">Total Distance</div>
+                <div class="status-value" id="totalDistance">0 km</div>
+            </div>
+            <div class="status-box">
+                <div class="status-title">Elevation Gain</div>
+                <div class="status-value" id="elevationGain">0 m</div>
+            </div>
+            <div class="status-box">
+                <div class="status-title">Current Position</div>
+                <div class="status-value" id="currentPosition">--</div>
+            </div>
+            <div class="status-box">
+                <div class="status-title">GPS Status</div>
+                <div class="gps-status">
+                    <div class="gps-indicator" id="gpsIndicator"></div>
+                    <span id="gpsStatusText">Inactive</span>
+                </div>
+            </div>
+        </section>
+        
+        <section class="chart-container">
+            <canvas id="elevationChart"></canvas>
+        </section>
+        
+        <section class="controls">
+            <button id="startTracking">Start Tracking</button>
+            <button id="stopTracking" disabled>Stop Tracking</button>
+            <button id="resetApp">Reset</button>
+        </section>
+        
+        <section class="instructions">
+            <h3>How to Use This App</h3>
+            <ol>
+                <li>Upload a GPX file from your device</li>
+                <li>View the elevation profile that will be generated automatically</li>
+                <li>Click "Start Tracking" to begin tracking your current position</li>
+                <li>Allow location access when prompted by your browser</li>
+                <li>Your current position will be shown as a marker on the elevation profile</li>
+                <li>Use "Stop Tracking" to pause location tracking</li>
+                <li>Use "Reset" to clear the current GPX file and start over</li>
+            </ol>
+        </section>
+    </div>
+
+    <script>
+        // Global variables
+        let gpxData = null;
+        let elevationChart = null;
+        let watchId = null;
+        let currentPositionMarker = null;
+        
+        // DOM elements
+        const gpxFileInput = document.getElementById('gpxFile');
+        const fileNameDisplay = document.getElementById('fileName');
+        const totalDistanceDisplay = document.getElementById('totalDistance');
+        const elevationGainDisplay = document.getElementById('elevationGain');
+        const currentPositionDisplay = document.getElementById('currentPosition');
+        const startTrackingBtn = document.getElementById('startTracking');
+        const stopTrackingBtn = document.getElementById('stopTracking');
+        const resetAppBtn = document.getElementById('resetApp');
+        const gpsIndicator = document.getElementById('gpsIndicator');
+        const gpsStatusText = document.getElementById('gpsStatusText');
+        
+        // Initialize Chart.js
+        const ctx = document.getElementById('elevationChart').getContext('2d');
+        
+        // File input change handler
+        gpxFileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                fileNameDisplay.textContent = file.name;
+                parseGPXFile(file);
+            }
+        });
+        
+        // Parse GPX file
+        function parseGPXFile(file) {
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(e.target.result, "text/xml");
+                
+                // Extract track points
+                const trackPoints = xmlDoc.getElementsByTagName('trkpt');
+                if (trackPoints.length === 0) {
+                    alert('No track points found in the GPX file.');
+                    return;
+                }
+                
+                gpxData = [];
+                let totalDistance = 0;
+                let elevationGain = 0;
+                let previousPoint = null;
+                
+                for (let i = 0; i < trackPoints.length; i++) {
+                    const point = trackPoints[i];
+                    const lat = parseFloat(point.getAttribute('lat'));
+                    const lon = parseFloat(point.getAttribute('lon'));
+                    const ele = parseFloat(point.getElementsByTagName('ele')[0].textContent);
+                    
+                    // Calculate distance from previous point (using Haversine formula)
+                    let distance = 0;
+                    if (previousPoint) {
+                        distance = calculateDistance(
+                            previousPoint.lat, previousPoint.lon,
+                            lat, lon
+                        );
+                        totalDistance += distance;
+                        
+                        // Calculate elevation gain
+                        if (ele > previousPoint.ele) {
+                            elevationGain += (ele - previousPoint.ele);
+                        }
+                    }
+                    
+                    gpxData.push({
+                        lat: lat,
+                        lon: lon,
+                        ele: ele,
+                        distance: totalDistance,
+                        cumulativeDistance: totalDistance
+                    });
+                    
+                    previousPoint = { lat, lon, ele };
+                }
+                
+                // Update displays
+                totalDistanceDisplay.textContent = (totalDistance / 1000).toFixed(2) + ' km';
+                elevationGainDisplay.textContent = Math.round(elevationGain) + ' m';
+                
+                // Create elevation profile chart
+                createElevationChart(gpxData);
+                
+                // Enable tracking button
+                startTrackingBtn.disabled = false;
+            };
+            
+            reader.readAsText(file);
+        }
+        
+        // Calculate distance between two coordinates using Haversine formula
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371000; // Earth's radius in meters
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = 
+                Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+        
+        // Create elevation profile chart
+        function createElevationChart(data) {
+            const distances = data.map(point => point.distance / 1000); // Convert to km
+            const elevations = data.map(point => point.ele);
+            
+            if (elevationChart) {
+                elevationChart.destroy();
+            }
+            
+            elevationChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: distances,
+                    datasets: [{
+                        label: 'Elevation (m)',
+                        data: elevations,
+                        borderColor: '#4CAF50',
+                        backgroundColor: 'rgba(76, 175, 80, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Distance (km)',
+                                color: '#fff'
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#fff'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Elevation (m)',
+                                color: '#fff'
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#fff'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#fff'
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    }
+                }
+            });
+            
+            // Add current position marker dataset
+            elevationChart.data.datasets.push({
+                label: 'Your Position',
+                data: [],
+                borderColor: '#FF5722',
+                backgroundColor: '#FF5722',
+                pointRadius: 8,
+                pointHoverRadius: 10,
+                showLine: false
+            });
+            
+            elevationChart.update();
+        }
+        
+        // Start tracking position
+        startTrackingBtn.addEventListener('click', function() {
+            if (!navigator.geolocation) {
+                alert('Geolocation is not supported by your browser');
+                return;
+            }
+            
+            // Update GPS status
+            gpsIndicator.classList.add('gps-active');
+            gpsStatusText.textContent = 'Active';
+            
+            // Disable start button, enable stop button
+            startTrackingBtn.disabled = true;
+            stopTrackingBtn.disabled = false;
+            
+            // Start watching position
+            watchId = navigator.geolocation.watchPosition(
+                position => {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    
+                    // Update current position display
+                    currentPositionDisplay.textContent = 
+                        `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+                    
+                    // Find closest point in GPX data
+                    if (gpxData && gpxData.length > 0) {
+                        const closestPoint = findClosestPoint(lat, lon);
+                        updatePositionOnChart(closestPoint);
+                    }
+                },
+                error => {
+                    console.error('Error getting location:', error);
+                    alert('Error getting your location: ' + error.message);
+                    
+                    // Reset GPS status
+                    gpsIndicator.classList.remove('gps-active');
+                    gpsStatusText.textContent = 'Error';
+                    
+                    // Re-enable start button
+                    startTrackingBtn.disabled = false;
+                    stopTrackingBtn.disabled = true;
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                }
+            );
+        });
+        
+        // Stop tracking position
+        stopTrackingBtn.addEventListener('click', function() {
+            if (watchId) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+                
+                // Update GPS status
+                gpsIndicator.classList.remove('gps-active');
+                gpsStatusText.textContent = 'Inactive';
+                
+                // Enable start button, disable stop button
+                startTrackingBtn.disabled = false;
+                stopTrackingBtn.disabled = true;
+            }
+        });
+        
+        // Reset app
+        resetAppBtn.addEventListener('click', function() {
+            // Stop tracking if active
+            if (watchId) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+            }
+            
+            // Reset GPS status
+            gpsIndicator.classList.remove('gps-active');
+            gpsStatusText.textContent = 'Inactive';
+            
+            // Reset displays
+            fileNameDisplay.textContent = 'No file selected';
+            totalDistanceDisplay.textContent = '0 km';
+            elevationGainDisplay.textContent = '0 m';
+            currentPositionDisplay.textContent = '--';
+            
+            // Clear chart
+            if (elevationChart) {
+                elevationChart.destroy();
+                elevationChart = null;
+            }
+            
+            // Reset file input
+            gpxFileInput.value = '';
+            
+            // Reset data
+            gpxData = null;
+            
+            // Disable buttons
+            startTrackingBtn.disabled = true;
+            stopTrackingBtn.disabled = true;
+        });
+        
+        // Find closest point in GPX data to current position
+        function findClosestPoint(lat, lon) {
+            let minDistance = Infinity;
+            let closestPoint = null;
+            
+            for (const point of gpxData) {
+                const distance = calculateDistance(lat, lon, point.lat, point.lon);
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    closestPoint = point;
+                }
+            }
+            
+            return closestPoint;
+        }
+        
+        // Update position marker on chart
+        function updatePositionOnChart(point) {
+            if (!elevationChart || !point) return;
+            
+            // Update the position marker dataset
+            elevationChart.data.datasets[1].data = [{
+                x: point.distance / 1000, // Convert to km
+                y: point.ele
+            }];
+            
+            elevationChart.update();
+        }
+    </script>
+</body>
+</html>
